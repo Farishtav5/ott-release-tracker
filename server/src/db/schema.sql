@@ -19,3 +19,14 @@ CREATE TABLE IF NOT EXISTS releases (
   INDEX idx_releases_genre (genre),
   INDEX idx_releases_title (title)
 );
+
+CREATE TABLE IF NOT EXISTS watchlist_items (
+  browser_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  release_id BIGINT UNSIGNED NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (browser_id, release_id),
+  INDEX idx_watchlist_release (release_id),
+  CONSTRAINT fk_watchlist_release
+    FOREIGN KEY (release_id) REFERENCES releases(id)
+    ON DELETE CASCADE
+);

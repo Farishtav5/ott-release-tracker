@@ -151,6 +151,24 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .card-footer { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 10px; color: var(--text-muted); font-size: 10px; }
 .card-arrow { color: var(--text-subtle); transition: color .2s, transform .2s; }
 .release-card:hover .card-arrow { color: var(--lime); transform: translate(2px, -2px); }
+.watchlist-action { flex: 0 0 auto; border: 1px solid var(--control-border); border-radius: 2px; padding: 5px 7px; color: var(--lime); background: transparent; font: 9px var(--mono); cursor: pointer; transition: color .2s, border-color .2s, background .2s; }
+.watchlist-action:hover:not(:disabled) { border-color: var(--lime); background: rgba(var(--accent-rgb), .08); }
+.watchlist-action:disabled { opacity: .8; cursor: default; }
+.watchlist-section { padding: 0 0 32px; }
+.watchlist-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 15px; margin-bottom: 15px; }
+.watchlist-heading h2 { margin: 8px 0 0; color: var(--cream); font: 500 25px/1.1 var(--display); letter-spacing: -1px; }
+.watchlist-heading h2 span { margin-left: 5px; color: var(--text-muted); font: 10px var(--mono); letter-spacing: .04em; vertical-align: 3px; }
+.carousel-controls { display: flex; gap: 7px; }
+.carousel-button { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--control-border); border-radius: 2px; color: var(--cream); background: var(--surface); cursor: pointer; }
+.carousel-button:hover { border-color: var(--lime); color: var(--lime); }
+.watchlist-carousel { display: flex; gap: 14px; overflow-x: auto; overscroll-behavior-inline: contain; padding: 2px 1px 12px; scroll-snap-type: x mandatory; scrollbar-color: var(--control-border) transparent; scrollbar-width: thin; }
+.watchlist-carousel:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+.watchlist-card { flex: 0 0 clamp(220px, 25%, 280px); min-width: 0; overflow: hidden; border: 1px solid var(--line); background: var(--panel); scroll-snap-align: start; }
+.watchlist-card .release-artwork { aspect-ratio: 1.5 / 1; }
+.watchlist-card .card-content h3 { min-height: 40px; }
+.watchlist-remove { flex: 0 0 auto; border: 0; padding: 4px 2px; color: var(--text-muted); background: transparent; font: 9px var(--mono); cursor: pointer; }
+.watchlist-remove:hover:not(:disabled) { color: var(--danger); }
+.watchlist-remove:disabled { opacity: .65; cursor: wait; }
 .empty-state { min-height: 310px; display: flex; flex-direction: column; justify-content: center; align-items: center; border: 1px dashed var(--line); text-align: center; }
 .empty-glyph { margin-bottom: 16px; color: var(--lime); font-size: 25px; }
 .empty-state h3 { margin: 12px 0 7px; color: var(--cream); font: 500 27px var(--display); letter-spacing: -1px; }
@@ -236,6 +254,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
   .feature-info { right: 22px; bottom: 47px; }
   .feature-info strong { font-size: 21px; }
   .release-section { padding: 11px 0 60px; }
+  .watchlist-heading h2 { font-size: 22px; }
+  .watchlist-carousel { gap: 11px; }
+  .watchlist-card { flex-basis: min(78vw, 280px); }
   .section-heading { align-items: flex-start; flex-direction: column; gap: 12px; margin-bottom: 18px; }
   .section-heading h2 { max-width: 330px; font-size: 30px; }
   .release-count { padding: 0; }

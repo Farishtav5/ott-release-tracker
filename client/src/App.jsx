@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { applyTheme, getStoredTheme, THEME_STORAGE_KEY } from './theme.js'
+import { getBrowserWatchlistId, watchlistHeaders } from './watchlist.js'
 
 const emptyForm = { title: '', imageUrl: '', releaseDate: '', genre: '', platform: '', contentType: 'Movie' }
 
@@ -20,16 +21,50 @@ function ReleaseArtwork({ release, index = 0 }) {
   )
 }
 
-function ReleaseCard({ release, index }) {
+function ReleaseCard({ release, index, isSaved, isSaving, onSave }) {
   return (
     <article className="release-card">
       <ReleaseArtwork release={release} index={index} />
       <div className="card-content">
         <div className="card-meta"><span className="platform-name">{release.platform}</span><span className="release-date">{formatDate(release.releaseDate)}</span></div>
         <h3>{release.title}</h3>
-        <div className="card-footer"><span>{release.genre}</span><span className="card-arrow" aria-hidden="true">↗</span></div>
+        <div className="card-footer"><span>{release.genre}</span><button className="watchlist-action" type="button" disabled={isSaved || isSaving} aria-pressed={isSaved} aria-label={isSaved ? `${release.title} is in your watchlist` : `Add ${release.title} to your watchlist`} onClick={() => onSave(release)}>{isSaved ? 'Saved ✓' : isSaving ? 'Saving…' : '+ Watchlist'}</button></div>
       </div>
     </article>
+  )
+}
+
+function WatchlistCard({ release, index, onRemove, removing }) {
+  return (
+    <article className="watchlist-card">
+      <ReleaseArtwork release={release} index={index} />
+      <div className="card-content">
+        <div className="card-meta"><span className="platform-name">{release.platform}</span><span className="release-date">{formatDate(release.releaseDate)}</span></div>
+        <h3>{release.title}</h3>
+        <div className="card-footer"><span>{release.genre}</span><button className="watchlist-remove" type="button" disabled={removing} aria-label={`Remove ${release.title} from your watchlist`} onClick={() => onRemove(release)}>{removing ? 'Removing…' : 'Remove'}</button></div>
+      </div>
+    </article>
+  )
+}
+
+function WatchlistSection({ releases, pendingReleaseIds, onRemove }) {
+  const carousel = useRef(null)
+  function scroll(direction) {
+    carousel.current?.scrollBy({ left: direction * Math.max(carousel.current.clientWidth * 0.8, 240), behavior: 'smooth' })
+  }
+
+  if (!releases.length) return null
+
+  return (
+    <section className="watchlist-section" aria-labelledby="watchlist-heading">
+      <div className="watchlist-heading">
+        <div><span className="eyebrow">SAVED FOR LATER</span><h2 id="watchlist-heading">Your watchlist <span>{String(releases.length).padStart(2, '0')}</span></h2></div>
+        <div className="carousel-controls"><button className="carousel-button" type="button" aria-label="Scroll watchlist left" onClick={() => scroll(-1)}>←</button><button className="carousel-button" type="button" aria-label="Scroll watchlist right" onClick={() => scroll(1)}>→</button></div>
+      </div>
+      <div id="watchlist-carousel" className="watchlist-carousel" ref={carousel} tabIndex="0" role="group" aria-label="Saved releases; scroll horizontally">
+        {releases.map((release, index) => <WatchlistCard key={release.id} release={release} index={index} onRemove={onRemove} removing={pendingReleaseIds.has(release.id)} />)}
+      </div>
+    </section>
   )
 }
 
@@ -81,9 +116,14 @@ export default function App() {
   const [view, setView] = useState('browse')
   const [releases, setReleases] = useState([])
   const [catalog, setCatalog] = useState([])
+  const [watchlistId] = useState(getBrowserWatchlistId)
+  const [watchlist, setWatchlist] = useState([])
+  const [pendingReleaseIds, setPendingReleaseIds] = useState(() => new Set())
   const [filters, setFilters] = useState({ title: '', platform: '', genre: '', date: '' })
   const [loading, setLoading] = useState(true)
   const [catalogLoading, setCatalogLoading] = useState(true)
+  const [watchlistLoading, setWatchlistLoading] = useState(true)
+  const [watchlistError, setWatchlistError] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -122,8 +162,21 @@ export default function App() {
     return () => controller.abort()
   }, [refresh])
 
+  useEffect(() => {
+    const controller = new AbortController()
+    setWatchlistLoading(true)
+    setWatchlistError('')
+    fetch('/api/watchlist', { headers: watchlistHeaders(), signal: controller.signal })
+      .then(async response => { if (!response.ok) throw new Error('Could not load your watchlist.'); return response.json() })
+      .then(setWatchlist)
+      .catch(caught => { if (caught.name !== 'AbortError') setWatchlistError(caught.message) })
+      .finally(() => { if (!controller.signal.aborted) setWatchlistLoading(false) })
+    return () => controller.abort()
+  }, [watchlistId, refresh])
+
   const platforms = useMemo(() => [...new Set(catalog.map(release => release.platform))].sort(), [catalog])
   const genres = useMemo(() => [...new Set(catalog.map(release => release.genre))].sort(), [catalog])
+  const savedReleaseIds = useMemo(() => new Set(watchlist.map(release => release.id)), [watchlist])
   const nextRelease = releases[0]
   function updateFilter(field, value) { setFilters(current => ({ ...current, [field]: value })) }
 
@@ -149,6 +202,40 @@ export default function App() {
       setNotice('Release removed from your calendar.')
       setRefresh(current => current + 1)
     } catch (caught) { setError(caught.message) }
+  }
+
+  async function addToWatchlist(release) {
+    if (savedReleaseIds.has(release.id) || pendingReleaseIds.has(release.id)) return
+    setPendingReleaseIds(current => new Set(current).add(release.id))
+    setWatchlistError('')
+    try {
+      const response = await fetch(`/api/watchlist/${release.id}`, { method: 'POST', headers: watchlistHeaders() })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Could not save this release to your watchlist.')
+      setWatchlist(current => current.some(item => item.id === result.id) ? current : [...current, result])
+    } catch (caught) {
+      setWatchlistError(caught.message)
+    } finally {
+      setPendingReleaseIds(current => { const next = new Set(current); next.delete(release.id); return next })
+    }
+  }
+
+  async function removeFromWatchlist(release) {
+    if (pendingReleaseIds.has(release.id)) return
+    setPendingReleaseIds(current => new Set(current).add(release.id))
+    setWatchlistError('')
+    try {
+      const response = await fetch(`/api/watchlist/${release.id}`, { method: 'DELETE', headers: watchlistHeaders() })
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Could not remove this release from your watchlist.')
+      }
+      setWatchlist(current => current.filter(item => item.id !== release.id))
+    } catch (caught) {
+      setWatchlistError(caught.message)
+    } finally {
+      setPendingReleaseIds(current => { const next = new Set(current); next.delete(release.id); return next })
+    }
   }
 
   return (
@@ -180,6 +267,8 @@ export default function App() {
             </div>
           </section>
 
+          <WatchlistSection releases={watchlist} pendingReleaseIds={pendingReleaseIds} onRemove={removeFromWatchlist} />
+
           <section className="release-section" id="releases">
             <div className="section-heading"><div><span className="eyebrow">THE LINEUP</span><h2>Coming to a screen <span>near you.</span></h2></div><span className="release-count"><b>{loading ? '—' : String(releases.length).padStart(2, '0')}</b> RELEASES AHEAD</span></div>
             <div className="filter-bar" aria-label="Filter releases">
@@ -189,8 +278,8 @@ export default function App() {
               <label className="filter-select filter-date"><span className="filter-label">RELEASE DATE</span><input type="date" value={filters.date} onChange={event => updateFilter('date', event.target.value)} aria-label="Filter by release date" /></label>
               {(filters.title || filters.platform || filters.genre || filters.date) && <button className="clear-filters" onClick={() => setFilters({ title: '', platform: '', genre: '', date: '' })}>Clear</button>}
             </div>
-            {error && <div className="notice notice--error page-notice">{error}</div>}
-            {loading ? <div className="loading-state"><span className="loading-spinner" /> Finding what’s next…</div> : releases.length ? <div className="release-grid">{releases.map((release, index) => <ReleaseCard key={release.id} release={release} index={index} />)}</div> : <div className="empty-state"><div className="empty-glyph">✳</div><span className="eyebrow">A LITTLE QUIET… FOR NOW</span><h3>{filters.title || filters.platform || filters.genre || filters.date ? 'No matches this time.' : 'Your calendar is a blank canvas.'}</h3><p>{filters.title || filters.platform || filters.genre || filters.date ? 'Try another title, platform or date.' : 'Add your first release and let the countdown begin.'}</p>{filters.title || filters.platform || filters.genre || filters.date ? <button className="button button--quiet" onClick={() => setFilters({ title: '', platform: '', genre: '', date: '' })}>Clear filters</button> : <button className="button button--lime" onClick={() => setView('admin')}>Add a release <span>↗</span></button>}</div>}
+            {error && <div className="notice notice--error page-notice">{error}</div>}{watchlistError && <div className="notice notice--error page-notice">{watchlistError}</div>}
+            {loading ? <div className="loading-state"><span className="loading-spinner" /> Finding what’s next…</div> : releases.length ? <div className="release-grid">{releases.map((release, index) => <ReleaseCard key={release.id} release={release} index={index} isSaved={savedReleaseIds.has(release.id)} isSaving={pendingReleaseIds.has(release.id)} onSave={addToWatchlist} />)}</div> : <div className="empty-state"><div className="empty-glyph">✳</div><span className="eyebrow">A LITTLE QUIET… FOR NOW</span><h3>{filters.title || filters.platform || filters.genre || filters.date ? 'No matches this time.' : 'Your calendar is a blank canvas.'}</h3><p>{filters.title || filters.platform || filters.genre || filters.date ? 'Try another title, platform or date.' : 'Add your first release and let the countdown begin.'}</p>{filters.title || filters.platform || filters.genre || filters.date ? <button className="button button--quiet" onClick={() => setFilters({ title: '', platform: '', genre: '', date: '' })}>Clear filters</button> : <button className="button button--lime" onClick={() => setView('admin')}>Add a release <span>↗</span></button>}</div>}
           </section>
         </>}
       </main>

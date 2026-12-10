@@ -7,6 +7,8 @@
 3. Copy `server/.env.example` to `server/.env` and fill in your local MySQL settings.
 4. Install dependencies with `npm install`.
 
+If you already have the database, reapply the schema command after pulling updates that add tables. The schema uses `CREATE TABLE IF NOT EXISTS`, so this adds missing tables without dropping existing release data.
+
 ## Run locally
 
 Open two terminals in the project folder:
