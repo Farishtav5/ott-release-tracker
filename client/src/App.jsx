@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { applyTheme, getStoredTheme, THEME_STORAGE_KEY } from './theme.js'
 
 const emptyForm = { title: '', imageUrl: '', releaseDate: '', genre: '', platform: '', contentType: 'Movie' }
 
@@ -76,6 +77,7 @@ function AdminView({ catalog, onSave, onDelete, saving, notice, error }) {
 }
 
 export default function App() {
+  const [theme, setTheme] = useState(getStoredTheme)
   const [view, setView] = useState('browse')
   const [releases, setReleases] = useState([])
   const [catalog, setCatalog] = useState([])
@@ -86,6 +88,15 @@ export default function App() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [refresh, setRefresh] = useState(0)
+
+  useEffect(() => {
+    applyTheme(theme)
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme)
+    } catch {
+      // Keep the selected theme for this session when storage is unavailable.
+    }
+  }, [theme])
 
   useEffect(() => {
     const params = new URLSearchParams()
@@ -145,7 +156,18 @@ export default function App() {
       <header className="site-header">
         <a className="brand" href="#top" onClick={() => setView('browse')} aria-label="Frame home"><span className="brand-mark">F</span><span>frame<span className="brand-period">.</span></span></a>
         <nav className="header-nav" aria-label="Main navigation"><button className={view === 'browse' ? 'nav-link nav-link--active' : 'nav-link'} onClick={() => setView('browse')}>Discover</button><button className={view === 'admin' ? 'nav-link nav-link--active' : 'nav-link'} onClick={() => setView('admin')}>Manage titles <span className="admin-indicator" /></button></nav>
-        <div className="header-date"><span className="live-dot" /> RELEASE TRACKER <span className="header-year">{new Date().getFullYear()}</span></div>
+        <div className="header-tools">
+          <button
+            className="theme-toggle"
+            type="button"
+            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            onClick={() => setTheme(current => current === 'dark' ? 'light' : 'dark')}
+          >
+            <span className="theme-toggle-icon" aria-hidden="true">{theme === 'dark' ? '☼' : '☾'}</span>
+            <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
+          </button>
+          <div className="header-date"><span className="live-dot" /> RELEASE TRACKER <span className="header-year">{new Date().getFullYear()}</span></div>
+        </div>
       </header>
 
       <main id="top">
